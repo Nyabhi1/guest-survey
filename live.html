@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>周六深圳 · 一日路线</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root{
+    --fg:var(--foreground,#1b1b1f);
+    --mut:var(--muted-foreground,#6b7280);
+    --bd:var(--border,#e6e7eb);
+    --card:var(--card,rgba(255,255,255,.55));
+    --acc:var(--accent,#d94a2b);
+    --blue:#2a6df4;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:system-ui,-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    color:var(--fg);background:transparent;-webkit-text-size-adjust:100%;
+  }
+  .wrap{max-width:680px;padding:6px 0 24px}
+  h1{font-size:20px;line-height:1.35;margin:0 0 4px;font-weight:700}
+  .sub{color:var(--mut);font-size:13px;line-height:1.6;margin:0 0 14px}
+
+  .mapbox{position:relative;border:1px solid var(--bd);border-radius:14px;overflow:hidden;margin:0 0 8px;background:#eef0f3}
+  #map{height:320px;width:100%;background:#eef0f3}
+  .leaflet-container{font:inherit}
+  .mapfail{display:none;padding:14px;font-size:13px;color:var(--mut);line-height:1.7}
+  .cap{color:var(--mut);font-size:12px;margin:0 0 18px;line-height:1.6}
+
+  .pin{
+    display:flex;align-items:center;justify-content:center;
+    width:26px;height:26px;border-radius:50%;background:#d94a2b;color:#fff;
+    border:2px solid #fff;font-size:12px;font-weight:700;line-height:1;
+    box-shadow:0 1px 5px rgba(0,0,0,.35);
+  }
+  .pin.sleep{background:#2a6df4}
+
+  .stop{
+    display:flex;gap:12px;padding:14px 0;border-bottom:1px solid var(--bd);
+  }
+  .stop:last-of-type{border-bottom:none}
+  .stop .t{
+    flex:none;width:52px;font-size:13.5px;font-weight:700;color:var(--acc);
+    padding-top:1px;font-variant-numeric:tabular-nums;
+  }
+  .stop .b{flex:1;min-width:0}
+  .stop h3{margin:0 0 4px;font-size:15.5px;font-weight:650;line-height:1.4}
+  .stop h3 .no{
+    display:inline-flex;align-items:center;justify-content:center;
+    width:18px;height:18px;border-radius:50%;background:var(--acc);color:#fff;
+    font-size:11px;margin-right:6px;vertical-align:1px;
+  }
+  .stop p{margin:0 0 8px;font-size:13.5px;line-height:1.65;color:var(--fg)}
+  .stop .leg{font-size:12.5px;color:var(--mut);line-height:1.6;margin:0 0 8px}
+  .nav{
+    display:inline-flex;align-items:center;gap:5px;font-size:12.5px;
+    color:var(--acc);border:1px solid var(--acc);border-radius:20px;
+    padding:4px 11px;text-decoration:none;
+  }
+  .notes{
+    margin:22px 0 0;padding:14px 16px;border:1px solid var(--bd);border-radius:12px;
+    background:var(--card);
+  }
+  .notes h2{font-size:14px;margin:0 0 8px;font-weight:650}
+  .notes ul{margin:0;padding-left:18px}
+  .notes li{font-size:13px;line-height:1.75;color:var(--fg)}
+  .notes li+li{margin-top:2px}
+  @media (max-width:420px){ #map{height:260px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>周六 · 深圳一日</h1>
+  <p class="sub">12 月 12 日，从深圳北站出发，一路往西再回海边，全程不用走回头路。</p>
+
+  <div class="mapbox">
+    <div id="map"></div>
+    <div class="mapfail" id="mapfail">地图没加载出来（网络原因）。每站下面的「导航」可以直接在高德里打开。</div>
+  </div>
+  <p class="cap">红点是行程站点，蓝点是住处。底图 © 高德地图，车程为不堵车的估算，出发前看实时路况。</p>
+
+  <div id="stops"></div>
+
+  <div class="notes">
+    <h2>几句提醒</h2>
+    <ul>
+      <li>出站走<b>东广场</b>，我在 P2 地下车库等你，别走西广场，两边隔着整个站体。</li>
+      <li>下午海边风大，带件薄外套，12 月红树林正是候鸟季。</li>
+      <li>晚上 5 个人，酒已经备好，留一个人开车或者打车回酒店。</li>
+      <li>酒店 14:00 才能入住，到早了先把行李放前台。</li>
+    </ul>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function(){
+  /* WGS-84 真实坐标（OSM），显示前转 GCJ-02 */
+  var STOPS = [
+    {k:'1', t:'12:00', n:'深圳北站 · 东广场',
+     d:'我到 P2 地下车库接你。出站走东广场，认准地面「社会车辆」指示牌到 B1 接客区。',
+     leg:'下一站 车公庙 · 约 14km / 25 分钟（福龙路→北环大道→深南大道西行）',
+     lat:22.61298, lng:114.02508},
+    {k:'2', t:'12:30', n:'车公庙 · 汶和记',
+     d:'第一顿。周末这片是写字楼区，人少、好停车，比商场从容。',
+     leg:'下一站 中洲湾全季 · 约 3km / 10 分钟（滨河大道东行）',
+     lat:22.53850, lng:114.02328},
+    {k:'3', t:'14:00', n:'中洲湾 · 全季酒店',
+     d:'办入住、放行李、洗把脸。坐了半天车，这半小时留给你躺着。',
+     leg:'下一站 红树林 · 约 4km / 10 分钟（滨海大道东行）',
+     lat:22.53070, lng:114.02350, sleep:true},
+    {k:'4', t:'15:00', n:'福田红树林生态公园',
+     d:'沿栈道走一段，右手红树林，左手深圳湾和对岸香港。12 月是候鸟季，成群鸬鹚、黑脸琵鹭，这是深圳冬天最值得走的一公里。',
+     leg:'下一站 水围1368 · 约 4km / 12 分钟（滨河大道→福强路）',
+     lat:22.51182, lng:114.03473},
+    {k:'5', t:'16:30', n:'水围1368 文化街区',
+     d:'城中村改造的老街区，独立咖啡馆密度最高的一片。找家有豆单的坐下来，慢慢聊。',
+     leg:'回酒店换衣 · 约 4km / 10 分钟；晚饭再出发 约 7km / 15 分钟',
+     lat:22.52246, lng:114.05861},
+    {k:'6', t:'19:00', n:'福田CBD · 晚饭',
+     d:'平安金融中心一带的粤菜或海鲜馆，5 个人圆桌，人均 250 上下。具体馆子定下来我更新这一页。',
+     leg:'饭后回酒店 · 约 7km / 15 分钟（滨河大道西行）',
+     lat:22.53673, lng:114.05036}
+  ];
+
+  function outOfChina(lat, lng){
+    return !(lng > 73.66 && lng < 135.05 && lat > 3.86 && lat < 53.55);
+  }
+  function tfLat(x, y){
+    var r = -100.0 + 2.0*x + 3.0*y + 0.2*y*y + 0.1*x*y + 0.2*Math.sqrt(Math.abs(x));
+    r += (20.0*Math.sin(6.0*x*Math.PI) + 20.0*Math.sin(2.0*x*Math.PI)) * 2.0/3.0;
+    r += (20.0*Math.sin(y*Math.PI) + 40.0*Math.sin(y/3.0*Math.PI)) * 2.0/3.0;
+    r += (160.0*Math.sin(y/12.0*Math.PI) + 320*Math.sin(y*Math.PI/30.0)) * 2.0/3.0;
+    return r;
+  }
+  function tfLng(x, y){
+    var r = 300.0 + x + 2.0*y + 0.1*x*x + 0.1*x*y + 0.1*Math.sqrt(Math.abs(x));
+    r += (20.0*Math.sin(6.0*x*Math.PI) + 20.0*Math.sin(2.0*x*Math.PI)) * 2.0/3.0;
+    r += (20.0*Math.sin(x*Math.PI) + 40.0*Math.sin(x/3.0*Math.PI)) * 2.0/3.0;
+    r += (150.0*Math.sin(x/12.0*Math.PI) + 300.0*Math.sin(x/30.0*Math.PI)) * 2.0/3.0;
+    return r;
+  }
+  function wgs2gcj(lat, lng){
+    if(outOfChina(lat, lng)) return [lat, lng];
+    var a = 6378245.0, ee = 0.00669342162296594323;
+    var dLat = tfLat(lng - 105.0, lat - 35.0);
+    var dLng = tfLng(lng - 105.0, lat - 35.0);
+    var radLat = lat / 180.0 * Math.PI;
+    var magic = Math.sin(radLat);
+    magic = 1 - ee * magic * magic;
+    var sqrtMagic = Math.sqrt(magic);
+    dLat = (dLat * 180.0) / ((a * (1 - ee)) / (magic * sqrtMagic) * Math.PI);
+    dLng = (dLng * 180.0) / (a / sqrtMagic * Math.cos(radLat) * Math.PI);
+    return [lat + dLat, lng + dLng];
+  }
+  function amap(p){
+    var g = wgs2gcj(p.lat, p.lng);
+    return 'https://uri.amap.com/marker?position=' + g[1].toFixed(6) + ',' + g[0].toFixed(6) +
+           '&name=' + encodeURIComponent(p.n) + '&coordinate=gaode&callnative=1';
+  }
+
+  /* ---------- 渲染卡片 ---------- */
+  var box = document.getElementById('stops');
+  STOPS.forEach(function(s){
+    var el = document.createElement('div');
+    el.className = 'stop';
+    el.innerHTML =
+      '<div class="t">' + s.t + '</div>' +
+      '<div class="b">' +
+        '<h3><span class="no">' + s.k + '</span>' + s.n + '</h3>' +
+        '<p>' + s.d + '</p>' +
+        '<p class="leg">' + s.leg + '</p>' +
+        '<a class="nav" target="_blank" rel="noopener">导航</a>' +
+      '</div>';
+    el.querySelector('.nav').href = amap(s);
+    box.appendChild(el);
+  });
+
+  /* ---------- 地图 ---------- */
+  if(!window.L){ document.getElementById('mapfail').style.display='block'; return; }
+  var map;
+  try{
+    map = L.map('map', {scrollWheelZoom:false}).setView([22.5450, 114.0230], 12);
+    L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+      subdomains:'1234', maxZoom:18, minZoom:10, attribution:'底图 © 高德地图'
+    }).addTo(map);
+  }catch(e){
+    document.getElementById('mapfail').style.display='block'; return;
+  }
+
+  var pts = STOPS.map(function(s){
+    var g = wgs2gcj(s.lat, s.lng);
+    return [g[0], g[1]];
+  });
+
+  /* 路线：1→2→3→4→5→6→3（晚饭后回酒店） */
+  var line = pts.concat([pts[2]]);
+  L.polyline(line, {color:'#ffffff', weight:7, opacity:.9, lineJoin:'round'}).addTo(map);
+  L.polyline(line, {
+    color:'#d94a2b', weight:3.5, opacity:.95, dashArray:'8 6', lineJoin:'round'
+  }).addTo(map);
+
+  STOPS.forEach(function(s, i){
+    var ik = L.divIcon({
+      className:'',
+      html:'<div class="pin' + (s.sleep ? ' sleep' : '') + '">' + s.k + '</div>',
+      iconSize:[26,26], iconAnchor:[13,13]
+    });
+    var m = L.marker(pts[i], {icon:ik, title:s.n}).addTo(map);
+    m.bindTooltip(s.t + ' · ' + s.n, {direction:'top', offset:[0,-14]});
+    m.on('click', function(){ map.flyTo(pts[i], 15, {duration:.6}); });
+  });
+
+  map.fitBounds(L.latLngBounds(line), {padding:[30,30], maxZoom:13});
+})();
+</script>
+</body>
+</html>
