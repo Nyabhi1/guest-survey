@@ -103,6 +103,8 @@
 
   <div id="days"></div>
 
+  <div id="rain"></div>
+
   <div class="notes">
     <h2>几句提醒</h2>
     <ul>
@@ -231,6 +233,34 @@
       sec.appendChild(el);
     });
     host.appendChild(sec);
+  });
+
+  /* ---------- 周六雨天备选（替代红树林） ---------- */
+  var RAIN = [
+    {n:'华润万象城（罗湖）', tag:'室内',
+     d:'全室内，深圳品牌最全的一家。从酒店过去约 8.5km / 25 分钟，逛完直接去卓悦中心吃饭，6km / 15 分钟。',
+     lat:22.54243, lng:114.10573},
+    {n:'万象天地（科技园）', tag:'半室外',
+     d:'街区加商场，毛毛雨撑伞能走，雨大就待在商场里。约 12km / 20 分钟，离中洲湾比罗湖近。',
+     lat:22.54595, lng:113.95192}
+  ];
+  var rainHost = document.getElementById('rain');
+  var rh = document.createElement('h2');
+  rh.className = 'day';
+  rh.innerHTML = '周六 · 如果下雨 <span>替代红树林</span>';
+  rainHost.appendChild(rh);
+  RAIN.forEach(function(s){
+    var el = document.createElement('div');
+    el.className = 'stop';
+    el.innerHTML =
+      '<div class="t">备选</div>' +
+      '<div class="b">' +
+        '<h3>' + s.n + ' <small style="font-weight:400;color:inherit;opacity:.6;font-size:12px">' + s.tag + '</small></h3>' +
+        '<p>' + s.d + '</p>' +
+        '<a class="nav" target="_blank" rel="noopener">导航</a>' +
+      '</div>';
+    el.querySelector('.nav').href = amap(s);
+    rainHost.appendChild(el);
   });
 
   /* ---------- 地图 ---------- */
