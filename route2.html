@@ -49,6 +49,7 @@
   }
   .pin.sleep{background:#2a6df4}
   .pin.sun{background:#1f8a4c}
+  .pin.rain{background:#e8890c;font-size:11px;width:24px;height:24px}
 
   h2.day{
     font-size:15px;margin:26px 0 2px;font-weight:700;display:flex;align-items:center;gap:8px;
@@ -99,7 +100,7 @@
     <div id="map"></div>
     <div class="mapfail" id="mapfail">地图没加载出来（网络原因）。每站下面的「导航」可以在高德里直接打开。</div>
   </div>
-  <p class="cap">红点是周六、绿点是周日、蓝点是住处。车程为不堵车的估算，出发前看实时路况。</p>
+  <p class="cap">红点是周六、绿点是周日、蓝点是住处、橙点 A/B/C 是周六下雨的备选。车程为不堵车的估算，出发前看实时路况。</p>
 
   <div id="days"></div>
 
@@ -252,11 +253,11 @@
   rh.className = 'day';
   rh.innerHTML = '周六 · 如果下雨 <span>替代红树林</span>';
   rainHost.appendChild(rh);
-  RAIN.forEach(function(s){
+  RAIN.forEach(function(s, i){
     var el = document.createElement('div');
     el.className = 'stop';
     el.innerHTML =
-      '<div class="t">备选</div>' +
+      '<div class="t">' + 'ABC'.charAt(i) + '</div>' +
       '<div class="b">' +
         '<h3>' + s.n + ' <small style="font-weight:400;color:inherit;opacity:.6;font-size:12px">' + s.tag + '</small></h3>' +
         '<p>' + s.d + '</p>' +
@@ -305,15 +306,35 @@
     bounds[day.id] = L.latLngBounds(pts);
   });
 
+  /* ---------- 雨天备选：地图上标 A/B/C ---------- */
+  var rainLayer = L.layerGroup();
+  var rainPts = [];
+  RAIN.forEach(function(s, i){
+    var c = wgs2gcj(s.lat, s.lng);
+    rainPts.push([c[0], c[1]]);
+    var ik = L.divIcon({className:'', html:'<div class="pin rain">' + 'ABC'.charAt(i) + '</div>',
+      iconSize:[24,24], iconAnchor:[12,12]});
+    var m = L.marker([c[0], c[1]], {icon:ik, title:s.n}).addTo(rainLayer);
+    m.bindTooltip('备选 ' + 'ABC'.charAt(i) + ' · ' + s.n, {direction:'top', offset:[0,-13]});
+    m.on('click', function(){ map.flyTo([c[0], c[1]], 15, {duration:.6}); });
+  });
+  var rainBounds = L.latLngBounds(rainPts);
+
   function show(which){
     Object.keys(layers).forEach(function(k){
       var on = (which === 'all' || which === k);
       if(on){ map.addLayer(layers[k]); } else { map.removeLayer(layers[k]); }
     });
-    var b = which === 'all'
-      ? bounds.sat.extend(bounds.sun)
-      : bounds[which];
-    map.fitBounds(b, {padding:[30,30], maxZoom:13});
+    if(which === 'sun'){ map.removeLayer(rainLayer); } else { map.addLayer(rainLayer); }
+    var b, pad = [30,30];
+    if(which === 'all'){
+      b = bounds.sat.extend(bounds.sun).extend(rainBounds); pad = [24,24];
+    }else if(which === 'sat'){
+      b = bounds.sat.extend(rainBounds); pad = [24,24];
+    }else{
+      b = bounds.sun;
+    }
+    map.fitBounds(b, {padding:pad, maxZoom:13});
   }
   show('all');
 
