@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>周六深圳小问卷</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root{
+    --fg:var(--foreground,#1b1b1f);
+    --mut:var(--muted-foreground,#6b7280);
+    --bd:var(--border,#e6e7eb);
+    --card:var(--card,rgba(255,255,255,.55));
+    --acc:var(--accent,#d94a2b);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:system-ui,-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    color:var(--fg);background:transparent;-webkit-text-size-adjust:100%;
+  }
+  .wrap{max-width:660px;padding:6px 0 10px}
+  h1{font-size:19px;line-height:1.35;margin:0 0 6px;font-weight:700}
+  .sub{color:var(--mut);font-size:13px;line-height:1.6;margin:0 0 14px}
+
+  .mapbox{
+    position:relative;border:1px solid var(--bd);border-radius:14px;overflow:hidden;
+    margin:0 0 10px;background:#eef0f3;
+  }
+  #map{height:280px;width:100%;background:#eef0f3}
+  .leaflet-container{font:inherit}
+  .pin{
+    display:flex;align-items:center;justify-content:center;
+    width:24px;height:24px;border-radius:50%;background:#fff;color:#1b1b1f;
+    border:2px solid #d94a2b;font-size:11px;font-weight:700;line-height:1;
+    box-shadow:0 1px 4px rgba(0,0,0,.28);
+  }
+  .pin.opt{border-color:#2a6df4}
+  .pin.sel{background:#d94a2b;color:#fff;transform:scale(1.18)}
+  .pin.opt.sel{background:#2a6df4;color:#fff}
+  .routebar{
+    display:flex;gap:6px;overflow-x:auto;padding:0 0 12px;margin:0;
+    scrollbar-width:none;
+  }
+  .routebar::-webkit-scrollbar{display:none}
+  .chip{
+    flex:none;font-size:12px;padding:6px 10px;border-radius:20px;
+    border:1px solid var(--bd);background:var(--card);color:var(--fg);
+    cursor:pointer;white-space:nowrap;font-family:inherit;
+  }
+  .chip:active{opacity:.7}
+  .mapfail{display:none;padding:14px;font-size:13px;color:var(--mut);line-height:1.7}
+
+  .q{margin:0 0 22px}
+  .qt{font-size:15px;font-weight:650;margin:0 0 10px;display:flex;gap:8px;align-items:baseline;line-height:1.4}
+  .qt i{font-style:normal;font-size:12px;color:var(--mut);font-weight:400;flex:none}
+  .opts{display:grid;gap:8px}
+  .opt{
+    display:flex;gap:11px;align-items:flex-start;
+    padding:13px 14px;border:1px solid var(--bd);border-radius:12px;
+    cursor:pointer;font-size:14.5px;line-height:1.45;background:var(--card);
+    transition:border-color .15s,box-shadow .15s;-webkit-tap-highlight-color:transparent;
+  }
+  .opt .txt{flex:1}
+  .opt small{display:block;color:var(--mut);font-size:12.5px;margin-top:3px;font-weight:400}
+  .opt input{margin:4px 0 0;width:17px;height:17px;flex:none;accent-color:var(--acc);cursor:pointer}
+  .opt:has(input:checked){border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+  .opt .where{
+    display:inline-flex;align-items:center;gap:4px;margin-top:7px;
+    font-size:12px;color:var(--acc);border:1px solid var(--acc);
+    border-radius:20px;padding:3px 10px;text-decoration:none;
+  }
+  textarea{
+    width:100%;min-height:64px;padding:11px 13px;border:1px solid var(--bd);border-radius:12px;
+    font:inherit;font-size:14px;color:var(--fg);background:var(--card);resize:vertical;outline:none;
+  }
+  textarea:focus{border-color:var(--acc)}
+  .go{
+    width:100%;padding:15px;border:none;border-radius:12px;cursor:pointer;
+    background:var(--acc);color:#fff;font-size:16px;font-weight:650;font-family:inherit;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .go:active{opacity:.88}
+  #out{display:none;margin-top:24px;border-top:1px dashed var(--bd);padding-top:18px}
+  #out.show{display:block}
+  #out h2{font-size:15px;margin:0 0 10px;font-weight:650}
+  pre{
+    white-space:pre-wrap;word-break:break-word;margin:0 0 12px;padding:14px;
+    font-family:inherit;font-size:13.5px;line-height:1.75;
+    background:var(--card);border:1px solid var(--bd);border-radius:12px;
+  }
+  .btns{display:flex;gap:9px;flex-wrap:wrap}
+  .btns button{
+    flex:1 1 140px;padding:12px;border-radius:11px;cursor:pointer;font-family:inherit;
+    font-size:14px;font-weight:600;border:1px solid var(--bd);background:transparent;color:var(--fg);
+    -webkit-tap-highlight-color:transparent;
+  }
+  .btns button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+  .hint{color:var(--mut);font-size:12.5px;line-height:1.6;margin:10px 0 0}
+  @media (max-width:420px){ #map{height:230px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>周六深圳，你想怎么过？</h1>
+  <p class="sub">六个问题，三十秒。点选项，上面那张地图会跟着跳到对应位置。</p>
+
+  <div class="mapbox">
+    <div id="map"></div>
+    <div class="mapfail" id="mapfail">地图没加载出来（网络原因）。选项下面有「看看在哪」，点开能在高德里看位置。</div>
+  </div>
+  <div class="routebar" id="routebar"></div>
+
+  <div class="q">
+    <p class="qt"><i>01</i>下午想去哪</p>
+    <div class="opts">
+      <label class="opt"><input type="radio" name="q1" value="深圳湾海边走一圈（红树林栈道、看候鸟）" data-poi="hsl">
+        <span class="txt">深圳湾海边走一圈<small>红树林栈道，12 月有候鸟，海风大要带薄外套，约 1 小时</small>
+        <a class="where" data-amap="hsl" target="_blank" rel="noopener">看看在哪</a></span></label>
+      <label class="opt"><input type="radio" name="q1" value="莲花山登顶看城市全景" data-poi="lhs">
+        <span class="txt">莲花山登顶<small>20 分钟上山，看市民中心和平安大厦全景，第一次来深圳的人最吃这套</small>
+        <a class="where" data-amap="lhs" target="_blank" rel="noopener">看看在哪</a></span></label>
+      <label class="opt"><input type="radio" name="q1" value="华侨城创意园（老厂房、书店、小店）" data-poi="oct">
+        <span class="txt">华侨城创意园<small>老厂房改造的园区，书店、咖啡馆、小店，逛和喝一体，没有海景</small>
+        <a class="where" data-amap="oct" target="_blank" rel="noopener">看看在哪</a></span></label>
+    </div>
+  </div>
+
+  <div class="q">
+    <p class="qt"><i>02</i>咖啡你更看重什么</p>
+    <div class="opts">
+      <label class="opt"><input type="radio" name="q2" value="手冲、单品豆，喝得出产区" data-poi="sw">
+        <span class="txt">手冲、单品豆<small>水围1368 一带的独立小店，喝完就在附近吃饭</small>
+        <a class="where" data-amap="sw" target="_blank" rel="noopener">看看在哪</a></span></label>
+      <label class="opt"><input type="radio" name="q2" value="奶咖，拿铁美式就行" data-poi="sw">
+        <span class="txt">奶咖<small>拿铁、美式，出品稳定就行，同样在水围一带</small>
+        <a class="where" data-amap="sw" target="_blank" rel="noopener">看看在哪</a></span></label>
+      <label class="opt"><input type="radio" name="q2" value="环境安静，能坐着慢慢聊" data-poi="zzw">
+        <span class="txt">环境和安静<small>咖啡是配角，坐着聊才是正事，那就近酒店</small>
+        <a class="where" data-amap="zzw" target="_blank" rel="noopener">看看在哪</a></span></label>
+      <label class="opt"><input type="radio" name="q2" value="都行，安排的人定"><span class="txt">都行<small>交给安排的人</small></span></label>
+    </div>
+  </div>
+
+  <div class="q">
+    <p class="qt"><i>03</i>晚饭想吃哪种</p>
+    <div class="opts">
+      <label class="opt"><input type="radio" name="q3" value="海鲜（清蒸、白灼、避风塘）" data-poi="cbd">
+        <span class="txt">海鲜<small>圆桌，人均 250 上下，适合喝两口，福田CBD 一带</small>
+        <a class="where" data-amap="cbd" target="_blank" rel="noopener">看看在哪</a></span></label>
+      <label class="opt"><input type="radio" name="q3" value="粤菜酒楼（烧腊、老火汤、圆桌）" data-poi="cbd">
+        <span class="txt">粤菜酒楼<small>最稳，口味不容易出错，离酒店 15 分钟</small>
+        <a class="where" data-amap="cbd" target="_blank" rel="noopener">看看在哪</a></span></label>
+      <label class="opt"><input type="radio" name="q3" value="日料" data-poi="bay">
+        <span class="txt">日料<small>讲究一点，位子要早订，在后海那边</small>
+        <a class="where" data-amap="bay" target="_blank" rel="noopener">看看在哪</a></span></label>
+      <label class="opt"><input type="radio" name="q3" value="都可以，你们定" data-poi="zzw">
+        <span class="txt">都可以<small>你们定，我不挑</small></span></label>
+    </div>
+  </div>
+
+  <div class="q">
+    <p class="qt"><i>04</i>晚上喝酒吗</p>
+    <div class="opts">
+      <label class="opt"><input type="radio" name="q4" value="喝，白的"><span class="txt">喝，白的<small>那就得留一个人开车</small></span></label>
+      <label class="opt"><input type="radio" name="q4" value="喝，啤酒或红酒"><span class="txt">喝，啤酒或红酒</span></label>
+      <label class="opt"><input type="radio" name="q4" value="意思一下，少喝"><span class="txt">意思一下<small>少喝点，不影响第二天</small></span></label>
+      <label class="opt"><input type="radio" name="q4" value="不喝"><span class="txt">不喝</span></label>
+    </div>
+  </div>
+
+  <div class="q">
+    <p class="qt"><i>05</i>有没有忌口<i>可多选</i></p>
+    <div class="opts">
+      <label class="opt"><input type="checkbox" name="q5" value="没有忌口"><span class="txt">没有忌口</span></label>
+      <label class="opt"><input type="checkbox" name="q5" value="不吃辣"><span class="txt">不吃辣</span></label>
+      <label class="opt"><input type="checkbox" name="q5" value="不吃海鲜"><span class="txt">不吃海鲜</span></label>
+      <label class="opt"><input type="checkbox" name="q5" value="不吃牛羊"><span class="txt">不吃牛羊</span></label>
+      <textarea name="q5t" placeholder="还有别的忌口，写在这里（不填也行）"></textarea>
+    </div>
+  </div>
+
+  <div class="q">
+    <p class="qt"><i>06</i>坐了半天车，下午想多走还是多坐</p>
+    <div class="opts">
+      <label class="opt"><input type="radio" name="q6" value="多走走消消食"><span class="txt">多走走<small>坐了一路，想活动活动</small></span></label>
+      <label class="opt"><input type="radio" name="q6" value="走一段就行，主要坐着聊"><span class="txt">走一段就行<small>主要想找个地方坐着说话</small></span></label>
+    </div>
+  </div>
+
+  <button class="go" id="go">生成我的选择</button>
+
+  <div id="out">
+    <h2>填好了，这样交回去就行</h2>
+    <pre id="summary"></pre>
+    <div class="btns">
+      <button class="primary" id="send">直接发回去</button>
+      <button id="copy">复制这段文字</button>
+    </div>
+    <p class="hint" id="hint">选「直接发回去」会把这六条答案送到安排行程的人那里，他再出一版最终行程。</p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function(){
+  var POIS = {
+    bei:  {n:'深圳北站',            lat:22.61298, lng:114.02508, k:'1', t:'12:00 接人'},
+    cgm:  {n:'车公庙 · 汶和记',     lat:22.53850, lng:114.02328, k:'2', t:'12:30 午饭'},
+    zzw:  {n:'中洲湾 · 全季酒店',   lat:22.53070, lng:114.02350, k:'3', t:'14:00 放行李'},
+    hsl:  {n:'福田红树林生态公园',  lat:22.51182, lng:114.03473, k:'A', t:'下午·海边', opt:true},
+    lhs:  {n:'莲花山公园',          lat:22.55663, lng:114.05324, k:'B', t:'下午·登高', opt:true},
+    oct:  {n:'华侨城创意园',        lat:22.54122, lng:113.98862, k:'C', t:'下午·逛园区', opt:true},
+    sw:   {n:'水围1368 街区',       lat:22.52246, lng:114.05861, k:'D', t:'咖啡', opt:true},
+    cbd:  {n:'福田CBD · 平安金融中心', lat:22.53673, lng:114.05036, k:'E', t:'晚餐', opt:true},
+    bay:  {n:'深圳湾万象城',        lat:22.51790, lng:113.93891, k:'F', t:'备选·后海', opt:true}
+  };
+
+  function outOfChina(lat, lng){
+    return !(lng > 73.66 && lng < 135.05 && lat > 3.86 && lat < 53.55);
+  }
+  function tfLat(x, y){
+    var r = -100.0 + 2.0*x + 3.0*y + 0.2*y*y + 0.1*x*y + 0.2*Math.sqrt(Math.abs(x));
+    r += (20.0*Math.sin(6.0*x*Math.PI) + 20.0*Math.sin(2.0*x*Math.PI)) * 2.0/3.0;
+    r += (20.0*Math.sin(y*Math.PI) + 40.0*Math.sin(y/3.0*Math.PI)) * 2.0/3.0;
+    r += (160.0*Math.sin(y/12.0*Math.PI) + 320*Math.sin(y*Math.PI/30.0)) * 2.0/3.0;
+    return r;
+  }
+  function tfLng(x, y){
+    var r = 300.0 + x + 2.0*y + 0.1*x*x + 0.1*x*y + 0.1*Math.sqrt(Math.abs(x));
+    r += (20.0*Math.sin(6.0*x*Math.PI) + 20.0*Math.sin(2.0*x*Math.PI)) * 2.0/3.0;
+    r += (20.0*Math.sin(x*Math.PI) + 40.0*Math.sin(x/3.0*Math.PI)) * 2.0/3.0;
+    r += (150.0*Math.sin(x/12.0*Math.PI) + 300.0*Math.sin(x/30.0*Math.PI)) * 2.0/3.0;
+    return r;
+  }
+  function wgs2gcj(lat, lng){
+    if(outOfChina(lat, lng)) return [lat, lng];
+    var a = 6378245.0, ee = 0.00669342162296594323;
+    var dLat = tfLat(lng - 105.0, lat - 35.0);
+    var dLng = tfLng(lng - 105.0, lat - 35.0);
+    var radLat = lat / 180.0 * Math.PI;
+    var magic = Math.sin(radLat);
+    magic = 1 - ee * magic * magic;
+    var sqrtMagic = Math.sqrt(magic);
+    dLat = (dLat * 180.0) / ((a * (1 - ee)) / (magic * sqrtMagic) * Math.PI);
+    dLng = (dLng * 180.0) / (a / sqrtMagic * Math.cos(radLat) * Math.PI);
+    return [lat + dLat, lng + dLng];
+  }
+
+  function amapUrl(key){
+    var p = POIS[key]; if(!p) return '#';
+    var g = wgs2gcj(p.lat, p.lng);
+    return 'https://uri.amap.com/marker?position=' + g[1].toFixed(6) + ',' + g[0].toFixed(6) +
+           '&name=' + encodeURIComponent(p.n) + '&coordinate=gaode&callnative=1';
+  }
+  [].forEach.call(document.querySelectorAll('[data-amap]'), function(a){
+    a.href = amapUrl(a.getAttribute('data-amap'));
+  });
+
+  var map = null, markers = {};
+  (function initMap(){
+    if(!window.L){ document.getElementById('mapfail').style.display='block'; return; }
+    try{
+      map = L.map('map', {zoomControl:true, scrollWheelZoom:false}).setView([22.5450, 114.0200], 12);
+      L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+        subdomains: '1234', maxZoom: 18, minZoom: 10, attribution: '底图 © 高德地图'
+      }).addTo(map);
+
+      Object.keys(POIS).forEach(function(key){
+        var p = POIS[key], g = wgs2gcj(p.lat, p.lng);
+        var ik = L.divIcon({className:'', html:'<div class="pin'+(p.opt?' opt':'')+'">'+p.k+'</div>',
+                            iconSize:[24,24], iconAnchor:[12,12]});
+        var m = L.marker([g[0], g[1]], {icon:ik, title:p.n}).addTo(map);
+        m.bindTooltip(p.t + ' · ' + p.n, {direction:'top', offset:[0,-12]});
+        m.on('click', function(){ flyTo(key); });
+        markers[key] = m;
+      });
+    }catch(e){
+      document.getElementById('mapfail').style.display='block';
+    }
+  })();
+
+  function flyTo(key){
+    if(!map || !markers[key]) return;
+    var p = POIS[key];
+    map.flyTo(markers[key].getLatLng(), (p.opt ? 15 : 13), {duration:.6});
+    Object.keys(markers).forEach(function(k){
+      var el = markers[k].getElement();
+      if(el){ var d = el.querySelector('.pin'); if(d) d.classList.remove('sel'); }
+    });
+    var e = markers[key].getElement();
+    if(e){ var d2 = e.querySelector('.pin'); if(d2) d2.classList.add('sel'); }
+  }
+
+  var bar = document.getElementById('routebar');
+  ['bei','cgm','zzw','hsl','lhs','oct','sw','cbd','bay'].forEach(function(k){
+    var b = document.createElement('button');
+    b.className = 'chip';
+    b.type = 'button';
+    b.textContent = POIS[k].k + ' ' + POIS[k].t + ' · ' + POIS[k].n;
+    b.onclick = function(){ flyTo(k); };
+    bar.appendChild(b);
+  });
+
+  [].forEach.call(document.querySelectorAll('input[name]'), function(inp){
+    inp.addEventListener('change', function(){
+      var poi = inp.getAttribute('data-poi');
+      if(poi) flyTo(poi);
+    });
+  });
+
+  var labels = {q1:'下午', q2:'咖啡', q3:'晚饭', q4:'喝酒', q6:'体力'};
+  var order  = ['q1','q2','q3','q4','q5','q6'];
+  function radioVal(n){
+    var el = document.querySelector('input[name="'+n+'"]:checked');
+    return el ? el.value : '';
+  }
+  function checkVals(n){
+    return [].slice.call(document.querySelectorAll('input[name="'+n+'"]:checked')).map(function(e){return e.value;});
+  }
+  function build(){
+    var lines = [];
+    order.forEach(function(k){
+      if(k === 'q5'){
+        var vs = checkVals('q5');
+        var extra = (document.querySelector('textarea[name="q5t"]').value || '').trim();
+        if(extra) vs.push(extra);
+        lines.push('忌口：' + (vs.length ? vs.join('、') : '（未选）'));
+      } else {
+        lines.push(labels[k] + '：' + (radioVal(k) || '（未选）'));
+      }
+    });
+    return lines.join('\n');
+  }
+
+  var out = document.getElementById('out');
+  document.getElementById('go').addEventListener('click', function(){
+    document.getElementById('summary').textContent = build();
+    out.classList.add('show');
+    out.scrollIntoView({behavior:'smooth', block:'start'});
+  });
+
+  document.getElementById('copy').addEventListener('click', function(){
+    var txt = build(), btn = this;
+    var reset = function(){ btn.textContent='复制这段文字'; };
+    var fallback = function(t){
+      var ta = document.createElement('textarea');
+      ta.value = t; document.body.appendChild(ta); ta.select();
+      try{ document.execCommand('copy'); }catch(e){}
+      document.body.removeChild(ta);
+      document.getElementById('hint').textContent = '已选中，长按可以复制。';
+    };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(function(){
+        btn.textContent='已复制'; setTimeout(reset,1600);
+      }).catch(function(){ fallback(txt); });
+    } else { fallback(txt); }
+  });
+
+  document.getElementById('send').addEventListener('click', function(){
+    var txt = build();
+    var prompt = '【朋友问卷结果】\n' + txt + '\n\n请据此出最终行程。';
+    if(window.hermes && window.hermes.send){ window.hermes.send(prompt); return; }
+    var hintEl = document.getElementById('hint');
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt);
+      hintEl.textContent = '已复制到剪贴板，粘贴回聊天里发出去就行。';
+    } else {
+      hintEl.textContent = '请手动复制上面的文字发回去。';
+    }
+  });
+})();
+</script>
+</body>
+</html>
