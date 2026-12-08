@@ -214,7 +214,7 @@
     m.on('click', function(){ map.flyTo(pts[i], 15, {duration:.6}); });
   });
 
-  map.fitBounds(L.latLngBounds(line), {padding:[34,34]});
+  map.fitBounds(L.latLngBounds(line), {padding:[30,30], maxZoom:13});
 })();
 </script>
 </body>
