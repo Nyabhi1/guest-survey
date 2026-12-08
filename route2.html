@@ -328,7 +328,7 @@
     if(which === 'sun'){ map.removeLayer(rainLayer); } else { map.addLayer(rainLayer); }
     var b, pad = [30,30];
     if(which === 'all'){
-      b = bounds.sat.extend(bounds.sun).extend(rainBounds); pad = [24,24];
+      b = bounds.sat.extend(bounds.sun);
     }else if(which === 'sat'){
       b = bounds.sat.extend(rainBounds); pad = [24,24];
     }else{
